@@ -1,0 +1,143 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 1133 >>
+stream
+BT
+/F1 11 Tf
+54 740 Td
+16 TL
+/F1 14 Tf
+(MASTER SERVICES AGREEMENT \(MSA-2026-041\)) Tj
+T*
+/F1 11 Tf
+(Effective Date: January 15, 2026) Tj
+T*
+(Parties: Acme Cloud Systems Inc. \(Provider\) and Meridian Legal Tech Pvt. Ltd. \(Client\)) Tj
+T*
+T*
+(1. SCOPE OF SERVICES AND SLA) Tj
+T*
+(Provider shall deliver the DocuMind Enterprise Document Intelligence SaaS platform, including) Tj
+T*
+(secure document ingestion, semantic indexing, and structured clause review workflows.) Tj
+T*
+(Provider guarantees 99.9% monthly platform uptime measured outside scheduled maintenance windows.) Tj
+T*
+(Scheduled maintenance shall not exceed 4 hours per calendar month and requires 72 hours notice.) Tj
+T*
+T*
+(2. TERM AND TERMINATION NOTICE) Tj
+T*
+(This Agreement commences on the Effective Date for an initial term of 24 months and renews) Tj
+T*
+(automatically for successive 12-month periods unless either Party delivers written notice.) Tj
+T*
+(Either Party may terminate this Agreement for convenience upon 45 days prior written notice.) Tj
+T*
+(Either Party may terminate immediately for uncured material breach after a 15-day cure period.) Tj
+T*
+ET
+
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+7 0 obj
+<< /Length 935 >>
+stream
+BT
+/F1 11 Tf
+54 740 Td
+16 TL
+(3. FEES, INVOICING, AND PAYMENT TERMS) Tj
+T*
+(Client shall pay an annual platform subscription fee of $48,000 USD, billed quarterly in advance.) Tj
+T*
+(All undisputed invoices are due within Net 30 calendar days from the invoice issue date.) Tj
+T*
+(Overdue undisputed balances accrue interest at 1.5% per month or the maximum rate permitted by law.) Tj
+T*
+(All fees are exclusive of applicable GST, VAT, or withholding taxes.) Tj
+T*
+T*
+(4. CONFIDENTIALITY AND DATA ISOLATION) Tj
+T*
+(Each Party shall protect the other Party's Confidential Information using at least reasonable care.) Tj
+T*
+(Provider enforces strict logical tenant isolation \(organizationId filtering\) across all databases,) Tj
+T*
+(cloud object storage prefixes, and vector search indexes. Client uploaded documents shall never) Tj
+T*
+(be used to train public or third-party foundation models without explicit written consent.) Tj
+T*
+ET
+
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+9 0 obj
+<< /Length 1016 >>
+stream
+BT
+/F1 11 Tf
+54 740 Td
+16 TL
+(5. LIMITATION OF LIABILITY AND INDEMNIFICATION) Tj
+T*
+(Except for confidentiality breaches or intellectual property indemnification, each Party's) Tj
+T*
+(aggregate liability under this Agreement shall not exceed $250,000 USD or 12 months of fees paid.) Tj
+T*
+(Neither Party shall be liable for indirect, incidental, special, or consequential damages.) Tj
+T*
+(Provider shall indemnify Client against third-party intellectual property infringement claims) Tj
+T*
+(arising directly from Client's authorized use of the DocuMind software platform.) Tj
+T*
+T*
+(6. GOVERNING LAW AND DISPUTE RESOLUTION) Tj
+T*
+(This Agreement shall be governed by and construed in accordance with the laws of the State of) Tj
+T*
+(Delaware, United States, without regard to conflict-of-laws principles.) Tj
+T*
+(Any unresolved dispute after 30 days of executive escalation shall be resolved by binding) Tj
+T*
+(arbitration in Wilmington, Delaware. Signed by Authorized Representatives on January 15, 2026.) Tj
+T*
+ET
+
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000323 00000 n 
+0000001508 00000 n 
+0000001634 00000 n 
+0000002620 00000 n 
+0000002746 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+3814
+%%EOF
