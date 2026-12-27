@@ -1,4 +1,5 @@
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from app.core.config import settings
 
@@ -7,12 +8,18 @@ class LlmClientError(RuntimeError):
     pass
 
 
-def _build_chat_model(streaming: bool = False) -> ChatOpenAI:
-    """Create a configured LangChain ChatOpenAI model pointing at OpenRouter."""
+def _build_chat_chain(streaming: bool = False):
+    """Build an LCEL prompt | ChatOpenAI | StrOutputParser chain."""
     if not settings.llm_api_key:
         raise LlmClientError("LLM_API_KEY is not configured in server/.env.")
 
-    return ChatOpenAI(
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", "{system_prompt}"),
+            ("user", "{user_prompt}"),
+        ]
+    )
+    model = ChatOpenAI(
         model=settings.llm_model,
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
@@ -21,31 +28,23 @@ def _build_chat_model(streaming: bool = False) -> ChatOpenAI:
         streaming=streaming,
         timeout=45.0,
     )
+    return prompt | model | StrOutputParser()
 
 
 async def stream_chat(system_prompt: str, user_prompt: str):
     """Stream LLM response tokens asynchronously for SSE endpoints."""
-    model = _build_chat_model(streaming=True)
-    messages = [
-        SystemMessage(content=system_prompt),
-        HumanMessage(content=user_prompt),
-    ]
-    async for chunk in model.astream(messages):
-        content = chunk.content
-        if isinstance(content, str) and content:
-            yield content
-        elif isinstance(content, list):
-            for part in content:
-                if isinstance(part, dict) and part.get("text"):
-                    yield str(part["text"])
+    chain = _build_chat_chain(streaming=True)
+    async for chunk in chain.astream(
+        {"system_prompt": system_prompt, "user_prompt": user_prompt}
+    ):
+        if chunk:
+            yield chunk
 
 
 async def complete_chat(system_prompt: str, user_prompt: str) -> str:
     """Generate a complete non-streaming LLM response string."""
-    model = _build_chat_model(streaming=False)
-    messages = [
-        SystemMessage(content=system_prompt),
-        HumanMessage(content=user_prompt),
-    ]
-    response = await model.ainvoke(messages)
-    return str(response.content or "")
+    chain = _build_chat_chain(streaming=False)
+    result = await chain.ainvoke(
+        {"system_prompt": system_prompt, "user_prompt": user_prompt}
+    )
+    return result or ""

@@ -19,3 +19,6 @@ coverage/
 storage/uploads/
 .DS_Store
 Thumbs.db
+
+.vercel
+.env*
