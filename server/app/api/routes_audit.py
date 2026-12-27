@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from app.api.deps import get_database, require_roles
-from app.core.constants import Role
+from app.core.constants import ROLE_ADMIN, ROLE_REVIEWER
 from app.schemas.auth import AuditLogOut
 
 router = APIRouter(prefix="/audit-logs", tags=["audit"])
@@ -10,7 +10,7 @@ router = APIRouter(prefix="/audit-logs", tags=["audit"])
 async def list_audit_logs(
     action: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
-    current_user: dict = Depends(require_roles(Role.ADMIN, Role.REVIEWER)),
+    current_user: dict = Depends(require_roles(ROLE_ADMIN, ROLE_REVIEWER)),
     db=Depends(get_database),
 ):
     """List recent immutable audit log events for the current organization."""

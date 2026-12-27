@@ -13,8 +13,8 @@ async def list_tasks(
     db=Depends(get_database),
 ):
     """List recent background AI tasks for the current organization."""
-    rows = (
-        await db["aiTasks"]
+    rows = await (
+        db["aiTasks"]
         .find({"organizationId": current_user["organizationId"]})
         .sort("createdAt", -1)
         .limit(limit)

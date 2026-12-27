@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.core.config import settings
+from app.core.config import APP_NAME, ENVIRONMENT, MONGODB_URI
 from app.core.db import get_db_instance
 from app.core.storage import get_storage_mode
 
@@ -18,14 +18,14 @@ async def health_check():
             database_status = "connected"
         except Exception:
             database_status = "error"
-    elif settings.db_uri:
+    elif MONGODB_URI:
         database_status = "disconnected"
 
     return {
         "status": "ok",
-        "service": settings.app_name,
-        "environment": settings.environment,
-        "database_configured": bool(settings.db_uri),
+        "service": APP_NAME,
+        "environment": ENVIRONMENT,
+        "database_configured": bool(MONGODB_URI),
         "database_status": database_status,
         "storage_mode": get_storage_mode(),
     }

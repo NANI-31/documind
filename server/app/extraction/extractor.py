@@ -1,8 +1,7 @@
 import instructor
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field
-from app.core.config import settings
-from app.core.constants import DocType
+from app.core.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from app.extraction.prompt_guard import wrap_evidence_blocks
 from app.schemas.extraction import DocumentExtractionResult, ExtractedFinding
 
@@ -24,7 +23,7 @@ class _LlmExtractionPayload(BaseModel):
 
 def validate_and_ground_extraction(
     document_id: str,
-    doc_type: DocType,
+    doc_type: str,
     payload: _LlmExtractionPayload,
     chunks: list[dict],
 ) -> DocumentExtractionResult:
@@ -74,11 +73,11 @@ def validate_and_ground_extraction(
 async def extract_from_chunks(
     document_id: str,
     filename: str,
-    doc_type: DocType,
+    doc_type: str,
     chunks: list[dict],
 ) -> DocumentExtractionResult:
-    """Extract schema-validated business and risk findings from document chunks using Instructor."""
-    if not settings.llm_api_key:
+    """Asynchronously extract schema-validated findings from chunks using Instructor."""
+    if not LLM_API_KEY:
         raise RuntimeError("LLM_API_KEY is not configured in server/.env.")
 
     evidence_items = []
@@ -95,14 +94,14 @@ async def extract_from_chunks(
     evidence_xml = wrap_evidence_blocks(evidence_items)
 
     raw_client = AsyncOpenAI(
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
+        api_key=LLM_API_KEY,
+        base_url=LLM_BASE_URL,
         timeout=60.0,
     )
     client = instructor.from_openai(raw_client, mode=instructor.Mode.JSON)
 
     llm_result = await client.chat.completions.create(
-        model=settings.llm_model,
+        model=LLM_MODEL,
         response_model=_LlmExtractionPayload,
         max_retries=2,
         temperature=0.0,
@@ -112,7 +111,7 @@ async def extract_from_chunks(
                 "role": "user",
                 "content": (
                     f"Document filename: {filename}\n"
-                    f"Classified type: {doc_type.value}\n\n"
+                    f"Classified type: {doc_type}\n\n"
                     f"Document Evidence:\n{evidence_xml}\n\n"
                     "Return JSON matching the required schema."
                 ),

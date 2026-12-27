@@ -60,6 +60,9 @@ export function DocumentTable({ documents, onInspectChunks }) {
         <tbody className="divide-y divide-slate-100">
           {documents.map((doc) => {
             const task = tasksByDocId[doc.id]
+            const isInProgress =
+              doc.status === DOCUMENT_STATUS.UPLOADED ||
+              doc.status === DOCUMENT_STATUS.PROCESSING
             return (
               <tr key={doc.id} className="transition hover:bg-blue-50/40">
                 <td className="py-3 pl-3 pr-4">
@@ -84,13 +87,8 @@ export function DocumentTable({ documents, onInspectChunks }) {
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
                       <Badge variant={STATUS_VARIANTS[doc.status] || 'default'}>
-                        {doc.status}
+                        {isInProgress ? 'in progress' : doc.status}
                       </Badge>
-                      {task ? (
-                        <span className="font-mono text-xs text-ink-muted">
-                          {task.progress}%
-                        </span>
-                      ) : null}
                     </div>
                     {task?.error_message ? (
                       <p className="max-w-[220px] truncate text-xs text-danger" title={task.error_message}>

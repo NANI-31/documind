@@ -8,7 +8,7 @@ DocuMind is a full-stack AI document intelligence SaaS built with **React 19 + V
 
 - **Multi-Tenant Auth & RBAC**: Organization signup, `bcrypt` password hashing, `PyJWT` access/refresh token rotation with SHA-256 reuse detection, `admin` / `reviewer` / `member` roles, and strict `organizationId` scoping across every API and database query.
 - **Persistent Cloud Storage & Versioning**: `.pdf` and `.docx` validation (extension, MIME, size, magic bytes, SHA-256 per-org deduplication), versioned uploads (`v1`, `v2`), and `300s` pre-signed **Cloudflare R2** downloads (`boto3`).
-- **Automated Ingestion & Vector Indexing**: FastAPI `BackgroundTasks` parses page-numbered text, classifies document type (`contract`, `invoice`, `policy`, `report`, `other`) via Scikit-learn TF-IDF + LogisticRegression, chunks pages with `RecursiveCharacterTextSplitter`, embeds `384`-dim vectors, and indexes into **MongoDB Atlas Vector Search (`vector_index`)**.
+- **Automated Ingestion & Vector Indexing**: FastAPI `BackgroundTasks` parses page-numbered text, classifies document type (`contract`, `invoice`, `policy`, `report`, `other`) via Scikit-learn `StandardScaler` + `LogisticRegression`, chunks pages with `RecursiveCharacterTextSplitter`, embeds `384`-dim vectors, and indexes into **MongoDB Atlas Vector Search (`vector_index`)**.
 - **Grounded RAG Q&A (MMR + SSE)**: Maximal Marginal Relevance (`lambda_mult=0.65`) re-ranking, `<document_evidence>` XML prompt-injection sandboxing, low-similarity refusal (`< 0.20`), real-time SSE token streaming, clickable `[Page N]` chunk jumps, and expandable **Retrieval Trace** telemetry.
 - **Structured Extraction & Human Review**: `Instructor` + `Pydantic v2` extraction with `chunk_id` grounding validation, risk classification (`high`/`medium`/`low`), human `Approve` / `Edit` / `Reject` modal, cross-version clause comparison (`/compare`), and immutable `auditLogs`.
 
@@ -28,13 +28,13 @@ DocuMind is a full-stack AI document intelligence SaaS built with **React 19 + V
 │   └── vercel.json                 # SPA routing rewrite
 ├── server/                         # Unified FastAPI Backend + AI Service (Render)
 │   ├── app/api/                    # deps, routes_health, routes_auth, routes_documents, routes_tasks, routes_qa, routes_findings, routes_audit
-│   ├── app/core/                   # config, constants, db (Motor + certifi), security, storage (R2/local), embeddings, llm_client
+│   ├── app/core/                   # config, constants, db (PyMongo AsyncMongoClient + certifi), security, storage (R2/local), embeddings, llm_client
 │   ├── app/ingestion/              # parser.py, chunker.py, classifier.py
 │   ├── app/retrieval/              # atlas_store.py, mmr.py
 │   ├── app/extraction/             # prompt_guard.py, prompts.py, extractor.py
 │   ├── app/schemas/                # auth.py, document.py, qa.py, extraction.py
 │   ├── app/services/               # audit_service.py, task_service.py, pipeline_runner.py, finding_service.py
-│   ├── evaluation/                 # golden_qa.jsonl (20 items), corpus.py, metrics.py, run_ablation.py, run_ragas.py
+│   ├── evaluation/                 # golden_qa.jsonl (20 items), corpus.py, run_ablation.py, run_ragas.py
 │   └── requirements.txt            # Lean Render 512 MB RAM safe production deps
 ├── docs/                           # architecture.md, database-design.md, evaluation.md
 ├── samples/                        # acme_master_services_agreement.pdf (3-page sample contract)
@@ -73,6 +73,7 @@ pnpm run dev
 pnpm --dir client run lint
 pnpm --dir client run build
 .\.venv\Scripts\python.exe -m evaluation.run_ablation --mode offline   # inside server/
+.\.venv\Scripts\python.exe -m evaluation.run_ragas offline            # inside server/
 ```
 
 For full architecture, security rules, and Vercel + Render deployment instructions, see [`docs/architecture.md`](docs/architecture.md) and [`docs/database-design.md`](docs/database-design.md).

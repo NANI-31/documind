@@ -1,41 +1,56 @@
+import asyncio
 from langchain_openai import OpenAIEmbeddings
-from app.core.config import settings
+from app.core.config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, LLM_API_KEY, LLM_BASE_URL
 
 
 class EmbeddingError(RuntimeError):
-    """Raised when OpenAI embeddings cannot be generated."""
+    pass
 
 
 def get_embedding_model() -> OpenAIEmbeddings:
-    """Create the LangChain OpenAIEmbeddings model using OpenRouter/OpenAI settings."""
-    if not settings.llm_api_key:
+    """Create the OpenAIEmbeddings client configured for OpenRouter."""
+    if not LLM_API_KEY:
         raise EmbeddingError("LLM_API_KEY is missing in server/.env.")
 
     return OpenAIEmbeddings(
-        model=settings.embedding_model,
-        dimensions=settings.embedding_dimensions,
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
-        check_embedding_ctx_length=False,
-        timeout=45.0,
+        model=EMBEDDING_MODEL,
+        dimensions=EMBEDDING_DIMENSIONS,
+        api_key=LLM_API_KEY,
+        base_url=LLM_BASE_URL,
     )
 
 
 async def embed_texts(texts: list[str], batch_size: int = 24) -> list[list[float]]:
-    """Generate embedding vectors for a list of text strings in batches."""
+    """Asynchronously generate embedding vectors for a list of texts with 429 retry."""
     if not texts:
         return []
 
     model = get_embedding_model()
     all_vectors = []
-    for start in range(0, len(texts), batch_size):
-        batch = texts[start : start + batch_size]
-        vectors = await model.aembed_documents(batch)
-        all_vectors.extend(vectors)
+
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i : i + batch_size]
+        for attempt in range(3):
+            try:
+                vectors = await model.aembed_documents(batch)
+                all_vectors.extend(vectors)
+                break
+            except Exception as exc:
+                if "429" in str(exc) and attempt < 2:
+                    await asyncio.sleep(2 ** attempt)
+                    continue
+                raise EmbeddingError(f"Embedding request failed: {exc}")
     return all_vectors
 
 
 async def embed_query(text: str) -> list[float]:
-    """Generate a single embedding vector for a search query."""
+    """Asynchronously generate an embedding vector for a single search query."""
     model = get_embedding_model()
-    return await model.aembed_query(text)
+    for attempt in range(3):
+        try:
+            return await model.aembed_query(text)
+        except Exception as exc:
+            if "429" in str(exc) and attempt < 2:
+                await asyncio.sleep(2 ** attempt)
+                continue
+            raise EmbeddingError(f"Query embedding failed: {exc}")

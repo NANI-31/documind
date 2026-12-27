@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.api.deps import find_tenant_record_or_404, get_current_user, get_database, require_roles
-from app.core.constants import Role
+from app.core.constants import ROLE_ADMIN, ROLE_REVIEWER
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -29,6 +29,17 @@ from app.services.audit_service import record_audit_log
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+def _clean_email(raw_email: str) -> str:
+    """Trim, lowercase, and verify basic email structure."""
+    email = raw_email.strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a valid email address.",
+        )
+    return email
+
+
 def _slugify(name: str) -> str:
     """Create a URL-friendly unique organization slug."""
     base = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-") or "workspace"
@@ -41,7 +52,7 @@ def _serialize_user(user_doc: dict) -> UserOut:
         id=str(user_doc["_id"]),
         name=user_doc["name"],
         email=user_doc["email"],
-        role=Role(user_doc["role"]),
+        role=user_doc["role"],
         organization_id=user_doc["organizationId"],
     )
 
@@ -83,7 +94,8 @@ async def _issue_session(db, user_doc: dict, org_doc: dict) -> AuthSessionOut:
 @router.post("/register", response_model=AuthSessionOut, status_code=status.HTTP_201_CREATED)
 async def register_organization(payload: RegisterRequest, db=Depends(get_database)):
     """Create a new organization and its initial admin user account."""
-    existing = await db["users"].find_one({"email": payload.email})
+    email = _clean_email(payload.email)
+    existing = await db["users"].find_one({"email": email})
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -112,9 +124,9 @@ async def register_organization(payload: RegisterRequest, db=Depends(get_databas
     user_doc = {
         "_id": user_oid,
         "name": payload.name.strip(),
-        "email": payload.email,
+        "email": email,
         "passwordHash": hash_password(payload.password),
-        "role": Role.ADMIN.value,
+        "role": ROLE_ADMIN,
         "organizationId": org_id,
         "isActive": True,
         "refreshTokenHash": None,
@@ -130,7 +142,7 @@ async def register_organization(payload: RegisterRequest, db=Depends(get_databas
         action="auth.register",
         resource_type="organization",
         resource_id=org_id,
-        metadata={"email": payload.email},
+        metadata={"email": email},
     )
 
     return await _issue_session(db, user_doc, org_doc)
@@ -139,7 +151,8 @@ async def register_organization(payload: RegisterRequest, db=Depends(get_databas
 @router.post("/login", response_model=AuthSessionOut)
 async def login(payload: LoginRequest, db=Depends(get_database)):
     """Verify email/password credentials and return a new JWT session."""
-    user_doc = await db["users"].find_one({"email": payload.email})
+    email = _clean_email(payload.email)
+    user_doc = await db["users"].find_one({"email": email})
     if not user_doc or not verify_password(payload.password, user_doc["passwordHash"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -240,7 +253,7 @@ async def get_me(current_user: dict = Depends(get_current_user), db=Depends(get_
             id=current_user["id"],
             name=current_user["name"],
             email=current_user["email"],
-            role=Role(current_user["role"]),
+            role=current_user["role"],
             organization_id=current_user["organizationId"],
         ),
         "organization": _serialize_org(org_doc) if org_doc else None,
@@ -249,14 +262,15 @@ async def get_me(current_user: dict = Depends(get_current_user), db=Depends(get_
 
 @router.get("/members", response_model=list[UserOut])
 async def list_organization_members(
-    current_user: dict = Depends(require_roles(Role.ADMIN, Role.REVIEWER)),
+    current_user: dict = Depends(require_roles(ROLE_ADMIN, ROLE_REVIEWER)),
     db=Depends(get_database),
 ):
     """List all member accounts belonging to the current organization."""
-    members = (
-        await db["users"]
+    members = await (
+        db["users"]
         .find({"organizationId": current_user["organizationId"]})
         .sort("createdAt", -1)
+        .limit(100)
         .to_list(length=100)
     )
     return [_serialize_user(member) for member in members]
@@ -265,11 +279,12 @@ async def list_organization_members(
 @router.post("/members", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def create_organization_member(
     payload: CreateMemberRequest,
-    current_user: dict = Depends(require_roles(Role.ADMIN)),
+    current_user: dict = Depends(require_roles(ROLE_ADMIN)),
     db=Depends(get_database),
 ):
     """Create a new user inside the admin's organization."""
-    existing = await db["users"].find_one({"email": payload.email})
+    email = _clean_email(payload.email)
+    existing = await db["users"].find_one({"email": email})
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -282,9 +297,9 @@ async def create_organization_member(
     member_doc = {
         "_id": member_oid,
         "name": payload.name.strip(),
-        "email": payload.email,
+        "email": email,
         "passwordHash": hash_password(payload.password),
-        "role": payload.role.value,
+        "role": payload.role,
         "organizationId": org_id,
         "isActive": True,
         "refreshTokenHash": None,
@@ -300,7 +315,7 @@ async def create_organization_member(
         action="auth.member_created",
         resource_type="user",
         resource_id=str(member_oid),
-        metadata={"role": payload.role.value, "email": payload.email},
+        metadata={"role": payload.role, "email": email},
     )
 
     return _serialize_user(member_doc)
@@ -310,14 +325,14 @@ async def create_organization_member(
 async def update_member_role(
     member_id: str,
     payload: UpdateMemberRoleRequest,
-    current_user: dict = Depends(require_roles(Role.ADMIN)),
+    current_user: dict = Depends(require_roles(ROLE_ADMIN)),
     db=Depends(get_database),
 ):
     """Update a team member's role within the organization."""
     org_id = current_user["organizationId"]
     member_doc = await find_tenant_record_or_404(db, "users", member_id, org_id, label="member")
 
-    if str(member_doc["_id"]) == current_user["id"] and payload.role != Role.ADMIN:
+    if str(member_doc["_id"]) == current_user["id"] and payload.role != ROLE_ADMIN:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Admins cannot demote themselves.",
@@ -325,9 +340,9 @@ async def update_member_role(
 
     await db["users"].update_one(
         {"_id": member_doc["_id"], "organizationId": org_id},
-        {"$set": {"role": payload.role.value, "updatedAt": datetime.now(timezone.utc)}},
+        {"$set": {"role": payload.role, "updatedAt": datetime.now(timezone.utc)}},
     )
-    member_doc["role"] = payload.role.value
+    member_doc["role"] = payload.role
 
     await record_audit_log(
         db,
@@ -336,7 +351,7 @@ async def update_member_role(
         action="auth.member_role_updated",
         resource_type="user",
         resource_id=member_id,
-        metadata={"newRole": payload.role.value},
+        metadata={"newRole": payload.role},
     )
 
     return _serialize_user(member_doc)

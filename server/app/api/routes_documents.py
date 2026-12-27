@@ -17,7 +17,13 @@ from fastapi import (
     status,
 )
 from app.api.deps import find_tenant_record_or_404, get_current_user, get_database, require_roles
-from app.core.constants import DocType, DocumentStatus, Role
+from app.core.constants import (
+    DOC_STATUS_UPLOADED,
+    DOC_TYPE_OTHER,
+    ROLE_ADMIN,
+    ROLE_REVIEWER,
+    VALID_DOC_STATUSES,
+)
 from app.core.embeddings import embed_query
 from app.core.storage import delete_file, download_file, get_download_url, get_storage_mode, upload_file
 from app.retrieval.atlas_store import vector_search
@@ -77,12 +83,12 @@ def serialize_document(doc: dict) -> DocumentOut:
         mime_type=doc["mimeType"],
         size_bytes=int(doc["sizeBytes"]),
         storage_key=doc["storageKey"],
-        doc_type=DocType(doc.get("docType", DocType.OTHER.value)),
+        doc_type=doc.get("docType", DOC_TYPE_OTHER),
         version=int(doc.get("version", 1)),
         parent_doc_id=doc.get("parentDocId"),
         page_count=doc.get("pageCount"),
         summary=doc.get("summary"),
-        status=DocumentStatus(doc["status"]),
+        status=doc["status"],
         created_at=doc["createdAt"],
         updated_at=doc["updatedAt"],
     )
@@ -173,11 +179,11 @@ async def upload_document(
         "sizeBytes": len(data),
         "storageKey": storage_key,
         "sha256Hash": sha256_hash,
-        "docType": DocType.OTHER.value,
+        "docType": DOC_TYPE_OTHER,
         "version": version,
         "parentDocId": normalized_parent_id,
         "pageCount": None,
-        "status": DocumentStatus.UPLOADED.value,
+        "status": DOC_STATUS_UPLOADED,
         "createdAt": now,
         "updatedAt": now,
     }
@@ -220,7 +226,7 @@ async def upload_document(
 
 @router.get("", response_model=list[DocumentOut])
 async def list_documents(
-    doc_status: DocumentStatus | None = Query(default=None, alias="status"),
+    doc_status: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
@@ -228,8 +234,8 @@ async def list_documents(
 ):
     """List documents owned by the current organization with optional status and filename search."""
     query = {"organizationId": current_user["organizationId"]}
-    if doc_status is not None:
-        query["status"] = doc_status.value
+    if doc_status is not None and doc_status in VALID_DOC_STATUSES:
+        query["status"] = doc_status
     if search and search.strip():
         query["filename"] = {"$regex": re.escape(search.strip()), "$options": "i"}
 
@@ -292,14 +298,14 @@ async def compare_documents(
         db, "documents", target_id, org_id, label="target document"
     )
 
-    base_findings = (
-        await db["findings"]
+    base_findings = await (
+        db["findings"]
         .find({"organizationId": org_id, "documentId": str(base_doc["_id"])})
         .limit(100)
         .to_list(length=100)
     )
-    target_findings = (
-        await db["findings"]
+    target_findings = await (
+        db["findings"]
         .find({"organizationId": org_id, "documentId": str(target_doc["_id"])})
         .limit(100)
         .to_list(length=100)
@@ -356,8 +362,8 @@ async def get_document(
     org_id = current_user["organizationId"]
     doc = await find_tenant_record_or_404(db, "documents", document_id, org_id, label="document")
 
-    tasks = (
-        await db["aiTasks"]
+    tasks = await (
+        db["aiTasks"]
         .find({"organizationId": org_id, "documentId": str(doc["_id"])})
         .sort("createdAt", -1)
         .limit(1)
@@ -406,8 +412,8 @@ async def list_document_chunks(
     org_id = current_user["organizationId"]
     await find_tenant_record_or_404(db, "documents", document_id, org_id, label="document")
 
-    rows = (
-        await db["documentChunks"]
+    rows = await (
+        db["documentChunks"]
         .find({"organizationId": org_id, "documentId": document_id})
         .sort("chunkIndex", 1)
         .limit(limit)
@@ -483,7 +489,7 @@ async def stream_raw_document(
 @router.delete("/{document_id}", status_code=status.HTTP_200_OK)
 async def delete_document(
     document_id: str,
-    current_user: dict = Depends(require_roles(Role.ADMIN, Role.REVIEWER)),
+    current_user: dict = Depends(require_roles(ROLE_ADMIN, ROLE_REVIEWER)),
     db=Depends(get_database),
 ):
     """Delete a document from storage along with its chunks, tasks, and findings."""

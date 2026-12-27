@@ -1,6 +1,10 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel, Field
-from app.core.constants import DocType, DocumentStatus, TaskStatus
+
+DocTypeLiteral = Literal["contract", "invoice", "policy", "report", "other"]
+DocumentStatusLiteral = Literal["uploaded", "processing", "ready", "failed"]
+TaskStatusLiteral = Literal["queued", "running", "completed", "failed"]
 
 
 class DocumentOut(BaseModel):
@@ -11,12 +15,12 @@ class DocumentOut(BaseModel):
     mime_type: str
     size_bytes: int
     storage_key: str
-    doc_type: DocType
+    doc_type: DocTypeLiteral
     version: int
     parent_doc_id: str | None = None
     page_count: int | None = None
     summary: str | None = None
-    status: DocumentStatus
+    status: DocumentStatusLiteral
     created_at: datetime
     updated_at: datetime
 
@@ -26,7 +30,7 @@ class TaskStatusOut(BaseModel):
     organization_id: str
     document_id: str
     task_type: str
-    status: TaskStatus
+    status: TaskStatusLiteral
     progress: int
     error_message: str | None = None
     latency_ms: int | None = None
@@ -95,5 +99,3 @@ class DocumentCompareOut(BaseModel):
     target_document: DocumentOut
     summary_counts: dict[str, int]
     diffs: list[FindingDiffItemOut]
-
-

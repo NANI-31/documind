@@ -19,7 +19,7 @@ export const fetchDocuments = createAsyncThunk(
 
 export const uploadDocument = createAsyncThunk(
   'documents/uploadDocument',
-  async ({ file, parentDocId = null, onProgress = null }, { rejectWithValue }) => {
+  async ({ file, parentDocId = null }, { rejectWithValue }) => {
     try {
       const formData = new FormData()
       formData.append('file', file)
@@ -29,12 +29,6 @@ export const uploadDocument = createAsyncThunk(
 
       const response = await apiClient.post('/documents/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        onUploadProgress: (progressEvent) => {
-          if (onProgress && progressEvent.total) {
-            const pct = Math.round((progressEvent.loaded * 100) / progressEvent.total)
-            onProgress(pct)
-          }
-        },
       })
       return response.data
     } catch (err) {

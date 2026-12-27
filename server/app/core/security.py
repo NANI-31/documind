@@ -4,7 +4,13 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 from fastapi import HTTPException, status
-from app.core.config import settings
+from app.core.config import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    JWT_ACCESS_SECRET,
+    JWT_ALGORITHM,
+    JWT_REFRESH_SECRET,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+)
 
 
 def hash_password(plain_password: str) -> str:
@@ -28,7 +34,7 @@ def hash_token(token: str) -> str:
 
 def create_access_token(user_id: str, organization_id: str, role: str, email: str) -> str:
     """Create a short-lived signed JWT access token for API authentication."""
-    if not settings.jwt_access_secret:
+    if not JWT_ACCESS_SECRET:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="JWT_ACCESS_SECRET is not configured.",
@@ -43,14 +49,14 @@ def create_access_token(user_id: str, organization_id: str, role: str, email: st
         "type": "access",
         "jti": secrets.token_hex(12),
         "iat": now,
-        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
+        "exp": now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     }
-    return jwt.encode(payload, settings.jwt_access_secret, algorithm=settings.jwt_algorithm)
+    return jwt.encode(payload, JWT_ACCESS_SECRET, algorithm=JWT_ALGORITHM)
 
 
 def create_refresh_token(user_id: str, organization_id: str) -> str:
     """Create a longer-lived signed JWT refresh token for session renewal."""
-    if not settings.jwt_refresh_secret:
+    if not JWT_REFRESH_SECRET:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="JWT_REFRESH_SECRET is not configured.",
@@ -63,14 +69,14 @@ def create_refresh_token(user_id: str, organization_id: str) -> str:
         "type": "refresh",
         "jti": secrets.token_hex(16),
         "iat": now,
-        "exp": now + timedelta(days=settings.refresh_token_expire_days),
+        "exp": now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
     }
-    return jwt.encode(payload, settings.jwt_refresh_secret, algorithm=settings.jwt_algorithm)
+    return jwt.encode(payload, JWT_REFRESH_SECRET, algorithm=JWT_ALGORITHM)
 
 
 def decode_token(token: str, token_type: str) -> dict:
     """Decode and validate a JWT access or refresh token."""
-    secret = settings.jwt_access_secret if token_type == "access" else settings.jwt_refresh_secret
+    secret = JWT_ACCESS_SECRET if token_type == "access" else JWT_REFRESH_SECRET
     if not secret:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -78,7 +84,7 @@ def decode_token(token: str, token_type: str) -> dict:
         )
 
     try:
-        payload = jwt.decode(token, secret, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

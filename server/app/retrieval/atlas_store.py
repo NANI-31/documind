@@ -1,9 +1,15 @@
 from datetime import datetime, timezone
 from bson import ObjectId
-from app.core.config import settings
+from app.core.config import ATLAS_VECTOR_INDEX_NAME
 
 
-async def upsert_document_chunks(db, organization_id: str, document_id: str, chunks: list[dict], vectors: list[list[float]]) -> int:
+async def upsert_document_chunks(
+    db,
+    organization_id: str,
+    document_id: str,
+    chunks: list[dict],
+    vectors: list[list[float]],
+) -> int:
     """Replace all stored chunks and embeddings for a document in MongoDB."""
     if len(chunks) != len(vectors):
         raise ValueError("Chunk count and embedding vector count must match.")
@@ -16,29 +22,36 @@ async def upsert_document_chunks(db, organization_id: str, document_id: str, chu
         return 0
 
     now = datetime.now(timezone.utc)
-    count = 0
+    records = []
     for chunk, vector in zip(chunks, vectors):
         oid = ObjectId()
-        record = {
-            "_id": oid,
-            "organizationId": organization_id,
-            "documentId": document_id,
-            "chunkIndex": chunk["chunk_index"],
-            "pageNumber": chunk["page_number"],
-            "sectionHeading": chunk.get("section_heading"),
-            "text": chunk["text"],
-            "tokenCount": chunk["token_count"],
-            "vectorId": str(oid),
-            "embedding": vector,
-            "createdAt": now,
-        }
-        await db["documentChunks"].insert_one(record)
-        count += 1
+        records.append(
+            {
+                "_id": oid,
+                "organizationId": organization_id,
+                "documentId": document_id,
+                "chunkIndex": chunk["chunk_index"],
+                "pageNumber": chunk["page_number"],
+                "sectionHeading": chunk.get("section_heading"),
+                "text": chunk["text"],
+                "tokenCount": chunk["token_count"],
+                "vectorId": str(oid),
+                "embedding": vector,
+                "createdAt": now,
+            }
+        )
 
-    return count
+    await db["documentChunks"].insert_many(records)
+    return len(records)
 
 
-async def vector_search(db, organization_id: str, query_vector: list[float], limit: int = 12, document_ids=None) -> list[dict]:
+async def vector_search(
+    db,
+    organization_id: str,
+    query_vector: list[float],
+    limit: int = 12,
+    document_ids=None,
+) -> list[dict]:
     """Query MongoDB Atlas Vector Search with strict organizationId pre-filtering."""
     collection = db["documentChunks"]
 
@@ -54,7 +67,7 @@ async def vector_search(db, organization_id: str, query_vector: list[float], lim
     pipeline = [
         {
             "$vectorSearch": {
-                "index": settings.atlas_vector_index_name,
+                "index": ATLAS_VECTOR_INDEX_NAME,
                 "path": "embedding",
                 "queryVector": query_vector,
                 "numCandidates": max(limit * 8, 40),
@@ -76,7 +89,8 @@ async def vector_search(db, organization_id: str, query_vector: list[float], lim
         },
     ]
 
-    rows = await collection.aggregate(pipeline).to_list(length=limit)
+    cursor = await collection.aggregate(pipeline)
+    rows = await cursor.to_list(length=limit)
 
     results = []
     for row in rows:

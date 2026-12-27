@@ -12,11 +12,11 @@ Unified Python FastAPI Backend on Render (server/)
    │     ├── bcrypt password hashing
    │     └── RBAC (admin, reviewer, member) + organizationId tenant guard
    ├── Cloud Persistence & Storage
-   │     ├── MongoDB Atlas (Motor async CRUD + 384-dim Vector Search on documentChunks)
+   │     ├── MongoDB Atlas (PyMongo AsyncMongoClient CRUD + 384-dim Vector Search on documentChunks)
    │     └── Cloudflare R2 (boto3 S3 client + 300s presigned download URLs)
    └── AI & RAG Pipeline
-         ├── BackgroundTasks Ingestion (pypdf / python-docx -> Scikit-learn classifier -> 900/150 chunker)
-         ├── Embeddings (OpenRouter openai/text-embedding-3-small, 384 dims + HF fallback)
+         ├── BackgroundTasks Ingestion (pypdf / python-docx -> LogisticRegression classifier -> 900/150 chunker)
+         ├── Embeddings (OpenRouter openai/text-embedding-3-small, 384 dims)
          ├── Retrieval (Tenant pre-filtered $vectorSearch + MMR lambda=0.65 + score threshold >= 0.20)
          ├── Grounded SSE Q&A (XML <document_evidence> isolation + prompt-injection redaction)
          └── Structured Extraction (Instructor + Pydantic v2 + chunk_id grounding fallback + human review)

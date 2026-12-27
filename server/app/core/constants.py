@@ -1,36 +1,31 @@
-from enum import StrEnum
+ROLE_ADMIN = "admin"
+ROLE_REVIEWER = "reviewer"
+ROLE_MEMBER = "member"
+VALID_ROLES = {ROLE_ADMIN, ROLE_REVIEWER, ROLE_MEMBER}
 
+DOC_STATUS_UPLOADED = "uploaded"
+DOC_STATUS_PROCESSING = "processing"
+DOC_STATUS_READY = "ready"
+DOC_STATUS_FAILED = "failed"
+VALID_DOC_STATUSES = {
+    DOC_STATUS_UPLOADED,
+    DOC_STATUS_PROCESSING,
+    DOC_STATUS_READY,
+    DOC_STATUS_FAILED,
+}
 
-class Role(StrEnum):
-    ADMIN = "admin"
-    REVIEWER = "reviewer"
-    MEMBER = "member"
+TASK_STATUS_QUEUED = "queued"
+TASK_STATUS_RUNNING = "running"
+TASK_STATUS_COMPLETED = "completed"
+TASK_STATUS_FAILED = "failed"
 
+DOC_TYPE_CONTRACT = "contract"
+DOC_TYPE_INVOICE = "invoice"
+DOC_TYPE_POLICY = "policy"
+DOC_TYPE_REPORT = "report"
+DOC_TYPE_OTHER = "other"
 
-class DocumentStatus(StrEnum):
-    UPLOADED = "uploaded"
-    PROCESSING = "processing"
-    READY = "ready"
-    FAILED = "failed"
-
-
-class TaskStatus(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
-class DocType(StrEnum):
-    CONTRACT = "contract"
-    INVOICE = "invoice"
-    POLICY = "policy"
-    REPORT = "report"
-    OTHER = "other"
-
-
-class ReviewStatus(StrEnum):
-    PENDING = "pending"
-    APPROVED = "approved"
-    EDITED = "edited"
-    REJECTED = "rejected"
+REVIEW_STATUS_PENDING = "pending"
+REVIEW_STATUS_APPROVED = "approved"
+REVIEW_STATUS_EDITED = "edited"
+REVIEW_STATUS_REJECTED = "rejected"

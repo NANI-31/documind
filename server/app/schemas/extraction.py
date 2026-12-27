@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, Field
-from app.core.constants import DocType, ReviewStatus
+
+DocTypeLiteral = Literal["contract", "invoice", "policy", "report", "other"]
+ReviewStatusLiteral = Literal["pending", "approved", "edited", "rejected"]
 
 
 class ExtractedFinding(BaseModel):
@@ -16,7 +18,7 @@ class ExtractedFinding(BaseModel):
 
 class DocumentExtractionResult(BaseModel):
     document_id: str
-    classified_type: DocType
+    classified_type: DocTypeLiteral
     summary: str = Field(..., max_length=600)
     findings: list[ExtractedFinding] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -33,7 +35,7 @@ class FindingOut(BaseModel):
     evidence_quote: str
     page_number: int
     chunk_id: str
-    review_status: ReviewStatus
+    review_status: ReviewStatusLiteral
     reviewed_by: str | None = None
     review_notes: str | None = None
     reviewed_at: datetime | None = None
@@ -43,7 +45,7 @@ class FindingOut(BaseModel):
 
 class ExtractDocumentResponse(BaseModel):
     document_id: str
-    classified_type: DocType
+    classified_type: DocTypeLiteral
     summary: str
     findings_count: int
     warnings: list[str] = Field(default_factory=list)

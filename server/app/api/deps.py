@@ -1,7 +1,6 @@
 from bson import ObjectId
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from app.core.constants import Role
 from app.core.db import connect_to_mongo, get_db_instance
 from app.core.security import decode_token
 
@@ -9,7 +8,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 async def get_database():
-    """Return the active MongoDB database dependency or connect on demand."""
+    """Return the active AsyncMongoClient database dependency or connect on demand."""
     db = get_db_instance()
     if db is None:
         try:
@@ -74,9 +73,9 @@ async def get_current_user(
     }
 
 
-def require_roles(*allowed_roles: Role):
+def require_roles(*allowed_roles: str):
     """Build a FastAPI dependency that restricts access to specific user roles."""
-    allowed = {role.value for role in allowed_roles}
+    allowed = set(allowed_roles)
 
     async def role_checker(current_user: dict = Depends(get_current_user)) -> dict:
         """Check whether the current user has one of the required roles."""

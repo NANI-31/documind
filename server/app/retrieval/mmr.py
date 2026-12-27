@@ -3,13 +3,18 @@ import numpy as np
 
 def _cosine(a: np.ndarray, b: np.ndarray) -> float:
     """Compute cosine similarity between two NumPy vectors."""
-    denom = float(np.linalg.norm(a) * np.linalg.norm(b))
+    denom = float(np.sqrt(np.sum(a * a)) * np.sqrt(np.sum(b * b)))
     if denom == 0.0:
         return 0.0
-    return float(np.dot(a, b) / denom)
+    return float(np.sum(a * b) / denom)
 
 
-def mmr_rerank(query_vector: list[float], candidates: list[dict], top_k: int = 5, lambda_mult: float = 0.65) -> list[dict]:
+def mmr_rerank(
+    query_vector: list[float],
+    candidates: list[dict],
+    top_k: int = 5,
+    lambda_mult: float = 0.65,
+) -> list[dict]:
     """Select diverse yet query-relevant chunks using Maximal Marginal Relevance."""
     if not candidates or top_k <= 0:
         return []
@@ -17,12 +22,12 @@ def mmr_rerank(query_vector: list[float], candidates: list[dict], top_k: int = 5
     if len(candidates) <= 1 or top_k == 1:
         return candidates[:top_k]
 
-    q_arr = np.asarray(query_vector, dtype=np.float32)
+    q_arr = np.array(query_vector, dtype=float)
     cand_vecs = []
     for c in candidates:
         emb = c.get("embedding") or []
         if len(emb) == len(q_arr):
-            cand_vecs.append(np.asarray(emb, dtype=np.float32))
+            cand_vecs.append(np.array(emb, dtype=float))
         else:
             cand_vecs.append(None)
 

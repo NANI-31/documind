@@ -2,19 +2,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 import boto3
 from botocore.config import Config
-from app.core.config import settings
+from app.core.config import R2_ACCESS_KEY_ID, R2_BUCKET, R2_ENDPOINT, R2_SECRET_ACCESS_KEY
 
 LOCAL_UPLOAD_DIR = Path(__file__).resolve().parents[2] / "storage" / "uploads"
 
 
 def is_r2_configured() -> bool:
     """Check whether all Cloudflare R2 storage credentials are set."""
-    return bool(
-        settings.r2_endpoint
-        and settings.r2_bucket
-        and settings.r2_access_key_id
-        and settings.r2_secret_access_key
-    )
+    return bool(R2_ENDPOINT and R2_BUCKET and R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY)
 
 
 def get_storage_mode() -> str:
@@ -24,17 +19,17 @@ def get_storage_mode() -> str:
 
 def _get_r2_client():
     """Build a boto3 S3-compatible client configured for Cloudflare R2."""
-    parsed = urlparse(settings.r2_endpoint.strip())
+    parsed = urlparse(R2_ENDPOINT.strip())
     if parsed.scheme and parsed.netloc:
         endpoint = f"{parsed.scheme}://{parsed.netloc}"
     else:
-        endpoint = settings.r2_endpoint.strip().rstrip("/")
+        endpoint = R2_ENDPOINT.strip().rstrip("/")
 
     return boto3.client(
         "s3",
         endpoint_url=endpoint,
-        aws_access_key_id=settings.r2_access_key_id,
-        aws_secret_access_key=settings.r2_secret_access_key,
+        aws_access_key_id=R2_ACCESS_KEY_ID,
+        aws_secret_access_key=R2_SECRET_ACCESS_KEY,
         region_name="auto",
         config=Config(signature_version="s3v4"),
     )
@@ -52,9 +47,9 @@ def _get_local_path(key: str) -> Path:
 def upload_file(key: str, data: bytes, content_type: str):
     """Save file bytes to Cloudflare R2 or local fallback disk."""
     if is_r2_configured():
-        client = _get_r2_client()
-        client.put_object(
-            Bucket=settings.r2_bucket,
+        r2_client = _get_r2_client()
+        r2_client.put_object(
+            Bucket=R2_BUCKET,
             Key=key,
             Body=data,
             ContentType=content_type,
@@ -68,8 +63,8 @@ def upload_file(key: str, data: bytes, content_type: str):
 def download_file(key: str) -> bytes:
     """Read file bytes back from Cloudflare R2 or local fallback disk."""
     if is_r2_configured():
-        client = _get_r2_client()
-        response = client.get_object(Bucket=settings.r2_bucket, Key=key)
+        r2_client = _get_r2_client()
+        response = r2_client.get_object(Bucket=R2_BUCKET, Key=key)
         return response["Body"].read()
     return _get_local_path(key).read_bytes()
 
@@ -78,11 +73,11 @@ def get_download_url(key: str, filename: str, expires_in: int = 300) -> str:
     """Generate a temporary pre-signed Cloudflare R2 download URL."""
     if not is_r2_configured():
         return ""
-    client = _get_r2_client()
-    return client.generate_presigned_url(
+    r2_client = _get_r2_client()
+    return r2_client.generate_presigned_url(
         "get_object",
         Params={
-            "Bucket": settings.r2_bucket,
+            "Bucket": R2_BUCKET,
             "Key": key,
             "ResponseContentDisposition": f'attachment; filename="{filename}"',
         },
@@ -93,8 +88,8 @@ def get_download_url(key: str, filename: str, expires_in: int = 300) -> str:
 def delete_file(key: str):
     """Delete an uploaded file object from Cloudflare R2 or local disk."""
     if is_r2_configured():
-        client = _get_r2_client()
-        client.delete_object(Bucket=settings.r2_bucket, Key=key)
+        r2_client = _get_r2_client()
+        r2_client.delete_object(Bucket=R2_BUCKET, Key=key)
     else:
         target = _get_local_path(key)
         if target.exists():

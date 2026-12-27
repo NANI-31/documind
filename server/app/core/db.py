@@ -1,45 +1,44 @@
 import certifi
-from motor.motor_asyncio import AsyncIOMotorClient
-from app.core.config import settings
+from pymongo import AsyncMongoClient
+from app.core.config import MONGODB_DB_NAME, MONGODB_URI
 
 client = None
 db = None
 
 
 async def connect_to_mongo():
-    """Open the MongoDB Atlas client and initialize collection indexes."""
+    """Open the PyMongo AsyncMongoClient and initialize collection indexes."""
     global client, db
-    uri = settings.db_uri
-    if not uri:
+    if not MONGODB_URI:
         return None
 
     if client is None:
-        if uri.startswith("mongodb+srv://") or "tls=true" in uri.lower():
-            new_client = AsyncIOMotorClient(
-                uri,
+        if MONGODB_URI.startswith("mongodb+srv://") or "tls=true" in MONGODB_URI.lower():
+            new_client = AsyncMongoClient(
+                MONGODB_URI,
                 serverSelectionTimeoutMS=10000,
                 tlsCAFile=certifi.where(),
             )
         else:
-            new_client = AsyncIOMotorClient(uri, serverSelectionTimeoutMS=10000)
+            new_client = AsyncMongoClient(MONGODB_URI, serverSelectionTimeoutMS=10000)
 
         try:
-            new_db = new_client[settings.mongodb_db_name]
+            new_db = new_client[MONGODB_DB_NAME]
             await ensure_indexes(new_db)
             client = new_client
             db = new_db
         except Exception:
-            new_client.close()
+            await new_client.close()
             raise
 
     return db
 
 
 async def close_mongo_connection():
-    """Close the active MongoDB client when the FastAPI app shuts down."""
+    """Close the active AsyncMongoClient when the FastAPI app shuts down."""
     global client, db
     if client is not None:
-        client.close()
+        await client.close()
     client = None
     db = None
 

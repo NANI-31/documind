@@ -226,7 +226,7 @@ async def stream_qa(
     )
 
     async def event_generator():
-        """Yield SSE metadata, citations, streamed tokens, and completion frames."""
+        """Asynchronously yield SSE metadata, citations, live LLM tokens, and completion frames."""
         conversation_id = str(conversation_oid)
         citations_dicts = [c.model_dump() for c in citations]
 
@@ -271,20 +271,20 @@ async def stream_qa(
 
         evidence_xml = wrap_evidence_blocks(evidence_payload)
         user_prompt = build_qa_user_prompt(question=payload.query, evidence_xml=evidence_xml)
-        collected_tokens = []
 
+        token_parts = []
         try:
             async for token in stream_chat(
                 system_prompt=GROUNDED_QA_SYSTEM_PROMPT,
                 user_prompt=user_prompt,
             ):
-                collected_tokens.append(token)
+                token_parts.append(token)
                 yield _sse_frame("token", {"token": token})
         except Exception as exc:
             yield _sse_frame("error", {"detail": str(exc)[:240] or "LLM streaming failed."})
             return
 
-        full_answer = "".join(collected_tokens).strip() or REFUSAL_TEXT
+        full_answer = "".join(token_parts).strip() or REFUSAL_TEXT
         latency_ms = int((time.time() - started) * 1000)
         final_trace = trace.model_copy(update={"latency_ms": latency_ms}).model_dump()
 

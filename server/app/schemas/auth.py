@@ -1,41 +1,20 @@
-import re
 from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
-from app.core.constants import Role
+from typing import Literal
+from pydantic import BaseModel, Field
 
-EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def _normalize_email(value: str) -> str:
-    """Trim, lowercase, and validate an email address string."""
-    cleaned = value.strip().lower()
-    if not EMAIL_REGEX.match(cleaned):
-        raise ValueError("Please provide a valid email address.")
-    return cleaned
+RoleType = Literal["admin", "reviewer", "member"]
 
 
 class RegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=80)
-    email: str
+    email: str = Field(..., min_length=5, max_length=150)
     password: str = Field(..., min_length=8, max_length=128)
     organization_name: str = Field(..., min_length=2, max_length=100)
 
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v: str) -> str:
-        """Normalize and validate the user's registration email."""
-        return _normalize_email(v)
-
 
 class LoginRequest(BaseModel):
-    email: str
+    email: str = Field(..., min_length=5, max_length=150)
     password: str = Field(..., min_length=1, max_length=128)
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v: str) -> str:
-        """Normalize and validate the login email."""
-        return _normalize_email(v)
 
 
 class RefreshRequest(BaseModel):
@@ -44,26 +23,20 @@ class RefreshRequest(BaseModel):
 
 class CreateMemberRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=80)
-    email: str
+    email: str = Field(..., min_length=5, max_length=150)
     password: str = Field(..., min_length=8, max_length=128)
-    role: Role = Role.MEMBER
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v: str) -> str:
-        """Normalize and validate the invited member's email."""
-        return _normalize_email(v)
+    role: RoleType = "member"
 
 
 class UpdateMemberRoleRequest(BaseModel):
-    role: Role
+    role: RoleType
 
 
 class UserOut(BaseModel):
     id: str
     name: str
     email: str
-    role: Role
+    role: RoleType
     organization_id: str
 
 
